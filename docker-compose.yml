@@ -1,0 +1,41 @@
+# docker-compose.yaml - Zabbix-Agent2 - START
+services:
+  # Zabbix Agent 2 fuer Host- und Docker-Monitoring
+  zabbix-agent2:
+    image: zabbix/zabbix-agent2:${ZABBIX_IMAGE_TAG}
+    container_name: ${COMPOSE_PROJECT_NAME}-${ZBX_HOSTNAME}
+    environment:
+      - TZ=${TIMEZONE}
+      - ZBX_HOSTNAME=${ZBX_HOSTNAME}
+      - ZBX_PASSIVE_ALLOW=${ZBX_PASSIVE_ALLOW}
+      - ZBX_ACTIVE_ALLOW=${ZBX_ACTIVE_ALLOW}
+      # Server, der den Agent passiv abfragen darf
+      - ZBX_PASSIVESERVERS=${ZBX_SERVER_HOST}
+    networks:
+      - default
+      # Zugriff auf Traefik-Metrics/-Ping (http://traefik:8082)
+      - traefik_proxy_network
+    ports:
+      - "10050:10050"
+    restart: ${RESTART}
+    # Unprivilegiert (Default-User 'zabbix') + Docker-Gruppe fuer Socket-Zugriff
+    group_add:
+      - "${DOCKER_GID}"
+    volumes:
+      # RO genuegt: Agent liest nur Container-Status ueber den Socket
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /etc/localtime:/etc/localtime:ro
+      - ./configs/zabbix-agent2/plugins.d/docker.conf:/etc/zabbix/zabbix_agent2.d/plugins.d/docker.conf:ro
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  default:
+    driver: bridge
+  traefik_proxy_network:
+    external: true
+    name: ${PROXY_NETWORK}
+# docker-compose.yaml - Zabbix-Agent2 - ENDE
